@@ -1,0 +1,11 @@
+[Unit]
+Description=WCE: larger console font on high-resolution displays
+After=systemd-vconsole-setup.service
+Wants=systemd-vconsole-setup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wce-console-font
+
+[Install]
+WantedBy=multi-user.target

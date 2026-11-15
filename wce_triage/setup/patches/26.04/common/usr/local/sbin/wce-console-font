@@ -1,0 +1,27 @@
+#!/bin/sh
+# Pick a console (VT) font that is readable on the framebuffer's resolution.
+# 1080p and smaller keep the default font; a 4K-class framebuffer (laptop panel
+# or external monitor, whichever the kernel sized fb0 for) gets Terminus 16x32.
+# Safe to run on any hardware: it does nothing unless fb0 is wide enough.
+MIN_WIDTH=3000
+# Regular first (known good on the 4K laptop); bold is the alternative if you prefer it.
+FONTS="Uni3-Terminus32x16 Uni3-TerminusBold32x16"
+
+width=$(cut -d, -f1 /sys/class/graphics/fb0/virtual_size 2>/dev/null)
+[ -n "$width" ] || exit 0
+[ "$width" -ge "$MIN_WIDTH" ] || exit 0
+
+# Use the first font that is installed (console-setup-linux ships both).
+FONT=
+for f in $FONTS; do
+  if [ -e /usr/share/consolefonts/$f.psf.gz ] || [ -e /usr/share/consolefonts/$f.psf ]; then
+    FONT=$f
+    break
+  fi
+done
+[ -n "$FONT" ] || exit 0
+
+for n in 1 2 3 4 5 6; do
+  setfont -C /dev/tty$n $FONT 2>/dev/null || true
+done
+exit 0

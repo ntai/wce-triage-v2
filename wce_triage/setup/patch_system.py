@@ -23,6 +23,18 @@ def get_patch_variant():
   print("PATCHES not set and no WCE_* marker in environment. Using 'desktop'.")
   return 'desktop'
 
+# Big GRUB menu font for the triage stick; see patches/*/triage/etc/default/grub (GRUB_FONT).
+GRUB_FONT_TTF = '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
+GRUB_FONT_SIZE = 32
+GRUB_FONT_FILE = '/boot/grub/fonts/DejaVuSansMono%d.pf2' % GRUB_FONT_SIZE
+
+def make_grub_font():
+  """Generate the large GRUB font. Without it, update-grub ignores GRUB_FONT
+  and the menu is tiny on 4K panels."""
+  os.makedirs(os.path.dirname(GRUB_FONT_FILE), exist_ok=True)
+  subprocess.run(['grub-mkfont', '-s', str(GRUB_FONT_SIZE), '-o', GRUB_FONT_FILE, GRUB_FONT_TTF], check=True)
+  pass
+
 class patch_plan:
   def __init__(self, rootdepth, direc, file):
     self.rootdepth = rootdepth
@@ -167,6 +179,11 @@ if __name__ == "__main__":
   if os.getuid() == 0:
     builder.execute()
     #
+    if get_patch_variant() == 'triage':
+      make_grub_font()
+      pass
+    subprocess.run(['systemctl', 'daemon-reload'])
+    subprocess.run(['systemctl', 'enable', 'wce-console-font.service'])
     subprocess.run(['update-grub'])
     subprocess.run(['update-initramfs', '-u'])
   else:

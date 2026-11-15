@@ -7,7 +7,7 @@
 # exec runs through the tasks.
 #
 
-import datetime, re, subprocess, abc, os, select, uuid, json, traceback, shutil
+import datetime, re, subprocess, abc, os, select, uuid, json, traceback, shutil, glob
 import signal
 import struct
 import errno
@@ -831,7 +831,19 @@ class task_remove_files(op_task_python_simple):
       toplevels.remove("swapfile")
     except:
       pass
+    # Entries may be glob patterns (e.g. home/*/.config/...). Expand them against
+    # the mounted root; a pattern that matches nothing is kept as is so that it is
+    # reported as "does not exist" like a plain path.
+    expanded = []
     for filename in self.files:
+      matches = glob.glob(os.path.join(rootpath, filename))
+      if matches:
+        expanded.extend(os.path.relpath(m, rootpath) for m in matches)
+      else:
+        expanded.append(filename)
+        pass
+      pass
+    for filename in expanded:
       if filename in toplevels:
         continue
       path = os.path.join(rootpath, filename)
@@ -883,7 +895,13 @@ class task_remove_persistent_rules(task_remove_files):
              "var/lib/world-computer-exchange/access-timestamp",
              "var/lib/world-computer-exchange/computer-uuid",
              "etc/udev/rules.d/70-persistent-cd.rules",
-             "etc/udev/rules.d/70-persistent-net.rules"]
+             "etc/udev/rules.d/70-persistent-net.rules",
+             # Budgie's per-user, per-panel display profile. One captured on another panel can
+             # hold a mode this panel lacks (width 3841 on 3840x2400 -> skewed screen); Budgie
+             # regenerates it at first login.
+             "home/*/.config/budgie-desktop/display-config-shim.toml",
+             "home/*/display-config-shim.toml.bak",
+             "root/.config/budgie-desktop/display-config-shim.toml"]
     super().__init__(description, disk=disk, partition_id=partition_id, files=files, time_estimate=1, **kwargs)
     pass
   pass
