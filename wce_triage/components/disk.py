@@ -21,12 +21,14 @@ class BusType(str, Enum):
   SCSI = "SCSI"
   NVME = "NVME"
   USB = "USB"
+  VIRTIO = "VIRTIO"
   pass
 
 
 disk1_re = re.compile(r"Disk /dev/[^:]+:\s+\d+\.\d*\s+[KMG]B, (\d+) bytes")
 disk2_re = re.compile(r"\d+ heads, \d+ sectors/track, \d+ cylinders, total (\d+) sectors")
 disk3_re = re.compile(r"Units = sectors of \d+ * \d+ = (\d+) bytes")
+virtio_disk_re = re.compile(r"^vd[a-z]+$")
 part_re = re.compile(r"([^\s]+)\s+\*{0,1}\s+\d+\s+\d+\s+\d+\s+([\dA-Fa-f]+)\s+")
 
 wce_release_file_name = 'wce-release'
@@ -515,6 +517,9 @@ class Disk:
           elif value.find('/usb') >= 0:
             self.bus_type = BusType.USB
             pass
+          elif self.bus_type is None and re.search(r'/virtio\d+/', value):
+            self.bus_type = BusType.VIRTIO
+            pass
           pass
         elif tag == "ID_TYPE":
           if value.lower() == "disk":
@@ -789,14 +794,20 @@ class DiskPortal(Component):
             has_nvme = True
             continue
 
-          if dev_type != '8':
+          if virtio_disk_re.match(dev_name):
+            # virtio-blk (bhyve, kvm, ...) - the major number is dynamically
+            # assigned (e.g. 252/253), so match by name. The regex excludes
+            # partitions such as vda1.
+            pass
+          elif dev_type != '8':
             # This is not a disk
             continue
-
-          node_number = int(dev_node)
-          if node_number % 16 != 0:
-            # This is not a disk node. Rather, is a partition of disk
-            continue
+          else:
+            node_number = int(dev_node)
+            if node_number % 16 != 0:
+              # This is not a disk node. Rather, is a partition of disk
+              continue
+            pass
 
           # device name in diskstats has no device file path, so make it up.
           device_name = '/dev/'+dev_name
