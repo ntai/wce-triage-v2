@@ -2371,7 +2371,13 @@ new partitions and partition device file not read for the follwing mkks."""
 
   def __init__(self, description, disk=None, n_partitions=None, **kwargs):
 
+    # Probe only the target disk. A bare partprobe scans every block device
+    # and fails if any of them (e.g. a hybrid-ISO CD-ROM with a partition
+    # table bigger than its media) has a bogus table.
     argv = ['partprobe']
+    if disk is not None and disk.device_name:
+      argv.append(disk.device_name)
+      pass
     self.disk = disk
     self.n_partitions = n_partitions
     super().__init__(description,
